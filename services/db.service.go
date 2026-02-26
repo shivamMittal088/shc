@@ -80,7 +80,7 @@ func NewDbService() *DbService {
 		panic("failed to connect database")
 	}
 	// Db.Migrator().DropTable(&models.User{}, &models.File{}, &models.Subscription{}, &models.StripeTransaction{}, &models.SubscriptionPlan{}, &models.Session{})
-	// Db.AutoMigrate(&models.User{}, &models.File{}, &models.Subscription{}, &models.StripeTransaction{}, &models.SubscriptionPlan{}, &models.Session{})
+	Db.AutoMigrate(&models.User{}, &models.File{}, &models.Subscription{}, &models.StripeTransaction{}, &models.SubscriptionPlan{}, &models.Session{})
 	// SeedPlans(Db)
 	return &DbService{
 		Db: Db,

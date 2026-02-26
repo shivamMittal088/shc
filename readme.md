@@ -304,9 +304,37 @@ go run ./cmd
 
 Server starts on `PORT` from `.env`.
 
+### Run with Docker Compose (recommended)
+
+From the `shc-backend` directory:
+
+```bash
+docker compose up -d --build
+```
+
+Stop all services:
+
+```bash
+docker compose down
+```
+
 Health route:
 
 - `GET /` -> `API is running!`
+
+### See database tables (PostgreSQL)
+
+List all tables from the running Postgres container:
+
+```bash
+docker exec shc-postgres psql -U postgres -d railway -c "\dt"
+```
+
+Open interactive Postgres shell:
+
+```bash
+docker exec -it shc-postgres psql -U postgres -d railway
+```
 
 ---
 
