@@ -2,6 +2,7 @@ package services
 
 import (
 	"bytes"
+	"errors"
 	"html/template"
 	"net/smtp"
 	"os"
@@ -21,6 +22,40 @@ type EmailService struct {
 	smtpServer *smtpServer
 }
 
+type loginAuth struct {
+	username string
+	password string
+}
+
+func (a *loginAuth) Start(server *smtp.ServerInfo) (string, []byte, error) {
+	if !server.TLS {
+		return "", nil, errors.New("unencrypted connection")
+	}
+
+	if server.Name != "smtp.gmail.com" {
+		return "", nil, errors.New("wrong host name")
+	}
+
+	return "LOGIN", []byte(a.username), nil
+}
+
+func (a *loginAuth) Next(fromServer []byte, more bool) ([]byte, error) {
+	if !more {
+		return nil, nil
+	}
+
+	prompt := strings.ToLower(string(fromServer))
+	if strings.Contains(prompt, "username") {
+		return []byte(a.username), nil
+	}
+
+	if strings.Contains(prompt, "password") {
+		return []byte(a.password), nil
+	}
+
+	return nil, errors.New("unknown server challenge")
+}
+
 func NewEmailService() *EmailService {
 	return &EmailService{
 		smtpServer: &smtpServer{
@@ -34,9 +69,25 @@ func (es *EmailService) SendEmail(
 	subject string,
 	body string,
 ) error {
-	from := "arl0817osho@gmail.com"
+	from := os.Getenv("SMTP_FROM_EMAIL")
+	if from == "" {
+		from = os.Getenv("SMTP_USER")
+	}
+	if from == "" {
+		from = "arl0817osho@gmail.com"
+	}
+
+	username := os.Getenv("SMTP_USER")
+	if username == "" {
+		username = from
+	}
+
 	password := os.Getenv("GOOGLE_APP_PASSWORD")
-	auth := smtp.PlainAuth("shc-backend", from, password, es.smtpServer.host)
+	if username == "" || password == "" {
+		return errors.New("smtp credentials missing: set SMTP_USER and GOOGLE_APP_PASSWORD in .env")
+	}
+
+	auth := &loginAuth{username: username, password: password}
 
 	// Create a new template
 	tmpl := template.New("emailTemplate")
@@ -78,7 +129,8 @@ func (es *EmailService) SendEmail(
 	msg := "From: " + from + "\r\n" +
 		"To: " + strings.Join(to, ",") + "\r\n" +
 		"Subject: " + subject + "\r\n" +
-		"MIME-version: 1.0;\nContent-Type: text/html; charset=\"UTF-8\";\n\n" +
+		"MIME-Version: 1.0\r\n" +
+		"Content-Type: text/html; charset=\"UTF-8\"\r\n\r\n" +
 		htmlBody
 
 	// Send the email
